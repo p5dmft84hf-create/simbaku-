@@ -30,3 +30,4 @@ Paket ini berisi implementasi **backend produksi** sesuai rancangan **Bab IV Skr
 - **Hosting Next.js:** Vercel (Hobby Free Plan)
 - **Database MySQL gratis:** TiDB Cloud Serverless atau Aiven Free MySQL
 - Masukkan variabel lingkungan dari `.env.example` ke dashboard Vercel.
+- 
