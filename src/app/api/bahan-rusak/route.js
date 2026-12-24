@@ -54,7 +54,7 @@ export async function POST(req) {
     }
     const sisaBaru = Math.round((sisa - jumlah) * 100) / 100;
     await conn.query(
-      'UPDATE batch SET sisa_stok = ?, status = IF(? = 0, 'habis', status) WHERE id_batch = ?',
+      'UPDATE batch SET sisa_stok = ?, status = IF(? = 0, "habis", status) WHERE id_batch = ?',
       [sisaBaru, sisaBaru, id_batch]
     );
     await conn.query(
