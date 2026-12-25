@@ -26,7 +26,9 @@ import {
   Layers,
   KeyRound,
   RefreshCw,
-  ArrowRight
+  ArrowRight,
+  Download,
+  Smartphone
 } from 'lucide-react';
 
 function fmtDate(val) {
@@ -56,6 +58,22 @@ function todayISO() {
   return `${y}-${m}-${day}`;
 }
 
+function LivingLiquidBackdrop() {
+  return (
+    <div className="pointer-events-none fixed inset-0 overflow-hidden z-0 no-print" aria-hidden="true">
+      <div className="absolute -top-28 -left-24 w-[28rem] h-[28rem] rounded-full bg-[#E8C966]/20 blur-[90px] simbaku-orb-a" />
+      <div className="absolute -bottom-32 -right-20 w-[32rem] h-[32rem] rounded-full bg-[#D4AF37]/16 blur-[105px] simbaku-orb-b" />
+      <div className="absolute top-1/3 right-1/4 w-[22rem] h-[22rem] rounded-full bg-[#FFF2C4]/10 blur-[85px] simbaku-orb-c" />
+      <div className="absolute -top-1/4 left-1/4 w-[55%] h-40 rounded-full bg-gradient-to-r from-transparent via-[#F6E2A0]/15 to-transparent blur-3xl simbaku-caustic-a" />
+      <div className="absolute bottom-1/4 -left-10 w-[50%] h-32 rounded-full bg-gradient-to-r from-transparent via-[#D4AF37]/12 to-transparent blur-3xl simbaku-caustic-b" />
+      <span className="absolute top-[18%] left-[12%] w-1.5 h-1.5 rounded-full bg-[#F6E2A0]/60 simbaku-spark" />
+      <span className="absolute top-[42%] right-[16%] w-2 h-2 rounded-full bg-[#E8C966]/50 simbaku-spark" style={{ animationDelay: '1.8s' }} />
+      <span className="absolute bottom-[24%] left-[28%] w-1.5 h-1.5 rounded-full bg-[#FFF6D6]/55 simbaku-spark" style={{ animationDelay: '3.2s' }} />
+      <span className="absolute bottom-[14%] right-[34%] w-1 h-1 rounded-full bg-[#E8C966]/60 simbaku-spark" style={{ animationDelay: '4.6s' }} />
+    </div>
+  );
+}
+
 export default function SimbakuApp() {
   const [authChecked, setAuthChecked] = useState(false);
   const [user, setUser] = useState(null);
@@ -65,6 +83,9 @@ export default function SimbakuApp() {
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState(null);
   const [activityTick, setActivityTick] = useState(0);
+  const [deferredPrompt, setDeferredPrompt] = useState(null);
+  const [showInstallModal, setShowInstallModal] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
 
   // Auth form
   const [loginUser, setLoginUser] = useState('');
@@ -195,6 +216,52 @@ export default function SimbakuApp() {
     },
     [apiFetch, flashNotice, user, warningDays]
   );
+
+  // Register Service Worker & handle PWA Install prompt
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const standalone =
+      window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    setIsStandalone(Boolean(standalone));
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+  }, []);
+
+  // Global liquid ripple feedback on every button click
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handlePointer = (e) => {
+      const btn = e.target?.closest?.('button');
+      if (!btn || btn.disabled) return;
+      const dot = document.createElement('span');
+      dot.className = 'liquid-ripple-dot';
+      dot.style.left = `${e.clientX}px`;
+      dot.style.top = `${e.clientY}px`;
+      document.body.appendChild(dot);
+      window.setTimeout(() => dot.remove(), 650);
+    };
+    document.addEventListener('pointerdown', handlePointer, { passive: true });
+    return () => document.removeEventListener('pointerdown', handlePointer);
+  }, []);
+
+  const handleInstallClick = async () => {
+    triggerActivity();
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice.catch(() => {});
+      setDeferredPrompt(null);
+      return;
+    }
+    setShowInstallModal(true);
+  };
 
   // Check existing session on load
   useEffect(() => {
@@ -459,8 +526,7 @@ export default function SimbakuApp() {
   if (!user) {
     return (
       <div className="min-h-screen simbaku-gold-bg relative overflow-hidden flex items-center justify-center p-4">
-        <div className="pointer-events-none absolute -top-24 -left-20 w-80 h-80 rounded-full bg-[#D4AF37]/15 blur-3xl simbaku-orb-a" />
-        <div className="pointer-events-none absolute -bottom-24 -right-20 w-96 h-96 rounded-full bg-[#E8C966]/10 blur-3xl simbaku-orb-b" />
+        <LivingLiquidBackdrop />
 
         {activityTick > 0 && (
           <div
@@ -539,8 +605,7 @@ export default function SimbakuApp() {
   // ============================================================
   return (
     <div className="min-h-screen simbaku-gold-bg relative flex overflow-x-hidden">
-      <div className="pointer-events-none fixed -top-32 left-1/4 w-96 h-96 rounded-full bg-[#D4AF37]/10 blur-3xl simbaku-orb-a" />
-      <div className="pointer-events-none fixed -bottom-32 right-10 w-96 h-96 rounded-full bg-[#E8C966]/10 blur-3xl simbaku-orb-b" />
+      <LivingLiquidBackdrop />
 
       {activityTick > 0 && (
         <div
@@ -552,7 +617,7 @@ export default function SimbakuApp() {
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/55 z-30 lg:hidden no-print"
+          className="fixed inset-0 bg-black/38 backdrop-blur-[2px] z-30 lg:hidden no-print"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -589,10 +654,8 @@ export default function SimbakuApp() {
               <button
                 key={item.id}
                 onClick={() => switchTab(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition ${
-                  active
-                    ? 'bg-[#D4AF37]/20 border border-[#E8C966]/45 text-[#F6E2A0] font-medium'
-                    : 'text-[#FAF6EC]/75 border border-transparent hover:bg-white/5 hover:text-[#FAF6EC]'
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm ${
+                  active ? 'nav-item-active' : 'nav-item-idle'
                 }`}
               >
                 <span className="flex items-center gap-2.5 truncate">
@@ -600,7 +663,7 @@ export default function SimbakuApp() {
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.badge > 0 && (
-                  <span className="px-2 py-0.5 text-[11px] font-mono tabular-nums rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">
+                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold tabular-nums rounded-full bg-[#E8C966]/25 text-[#FFF3C4] border border-[#F6E2A0]/45">
                     {item.badge}
                   </span>
                 )}
@@ -648,6 +711,15 @@ export default function SimbakuApp() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {!isStandalone && (
+              <button
+                onClick={handleInstallClick}
+                className="px-3 py-2 rounded-xl border border-[#E8C966]/40 bg-[#D4AF37]/15 text-xs text-[#F6E2A0] hover:bg-[#D4AF37]/25 flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Install App</span>
+              </button>
+            )}
             <button
               onClick={() => {
                 triggerActivity();
@@ -665,7 +737,7 @@ export default function SimbakuApp() {
         {notice && (
           <div className="no-print px-4 sm:px-6 pt-3">
             <div
-              className={`rounded-xl px-4 py-2.5 text-xs sm:text-sm flex items-center gap-2 border ${
+              className={`simbaku-toast-in rounded-xl px-4 py-2.5 text-xs sm:text-sm flex items-center gap-2 border ${
                 notice.type === 'error'
                   ? 'bg-red-500/15 border-red-400/40 text-red-200'
                   : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
@@ -709,7 +781,7 @@ export default function SimbakuApp() {
                 ].map((kpi) => {
                   const Icon = kpi.icon;
                   return (
-                    <div key={kpi.label} className="glass-panel rounded-2xl p-4 sm:p-5">
+                    <div key={kpi.label} className="glass-panel glass-card-hover rounded-2xl p-4 sm:p-5 simbaku-row-in">
                       <div className="flex items-center justify-between mb-3">
                         <span className="text-[11px] sm:text-xs text-[#FAF6EC]/65">{kpi.label}</span>
                         <Icon className={`w-4 h-4 ${kpi.color}`} />
@@ -1610,7 +1682,7 @@ export default function SimbakuApp() {
       {/* Modal Tambah Bahan Baku */}
       {showBahanModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <form onSubmit={handleAddBahan} className="glass-panel-strong rounded-3xl p-6 w-full max-w-md space-y-3.5">
+          <form onSubmit={handleAddBahan} className="simbaku-modal-in glass-panel-strong rounded-3xl p-6 w-full max-w-md space-y-3.5">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-[#FAF6EC]">Tambah Bahan Baku</h3>
               <button
@@ -1720,6 +1792,41 @@ export default function SimbakuApp() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {/* Modal Panduan Install PWA (iPad/iPhone Safari) */}
+      {showInstallModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="simbaku-modal-in glass-panel-strong rounded-3xl p-6 w-full max-w-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-[#FAF6EC] flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-[#E8C966]" />
+                Install SIMBAKU ke Layar Utama
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowInstallModal(false)}
+                className="p-1 text-[#FAF6EC]/60 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="text-xs text-[#FAF6EC]/85 space-y-2.5 leading-relaxed">
+              <p>Untuk memasang <strong>SIMBAKU</strong> seperti aplikasi di <strong>iPad / iPhone (Safari)</strong>:</p>
+              <ol className="list-decimal list-inside space-y-1.5 text-[#FAF6EC]/80">
+                <li>Ketuk ikon <strong>Bagikan (Share)</strong> di pojok kanan atas Safari.</li>
+                <li>Scroll ke bawah lalu pilih <strong>Add to Home Screen</strong> (Tambahkan ke Layar Utama).</li>
+                <li>Ketuk <strong>Add</strong> (Tambah) — ikon emas SIMBAKU langsung muncul di layar utama!</li>
+              </ol>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowInstallModal(false)}
+              className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold py-2.5 text-sm"
+            >
+              Mengerti
+            </button>
+          </div>
         </div>
       )}
     </div>
