@@ -80,7 +80,6 @@ export default function SimbakuApp() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState(null);
   const [activityTick, setActivityTick] = useState(0);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -172,10 +171,6 @@ export default function SimbakuApp() {
       ...options
     });
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401 && url !== '/api/auth/login' && url !== '/api/auth/me') {
-      setUser(null);
-      throw new Error('Sesi Anda telah berakhir. Silakan login kembali.');
-    }
     if (!res.ok) {
       throw new Error(data.error || `Terjadi kesalahan (${res.status}).`);
     }
@@ -342,8 +337,6 @@ export default function SimbakuApp() {
 
   const handleAddBahan = async (e) => {
     e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
     triggerActivity(e.currentTarget);
     try {
       await apiFetch('/api/bahan', {
@@ -359,15 +352,11 @@ export default function SimbakuApp() {
       flashNotice('success', 'Bahan baku baru berhasil disimpan ke database.');
     } catch (err) {
       flashNotice('error', err.message);
-    } finally {
-      setSubmitting(false);
     }
   };
 
   const handleAddMasuk = async (e) => {
     e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
     triggerActivity(e.currentTarget);
     try {
       await apiFetch('/api/barang-masuk', {
@@ -383,15 +372,11 @@ export default function SimbakuApp() {
       flashNotice('success', 'Batch bahan masuk berhasil dicatat ke database.');
     } catch (err) {
       flashNotice('error', err.message);
-    } finally {
-      setSubmitting(false);
     }
   };
 
   const handleAddKeluar = async (e) => {
     e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
     triggerActivity(e.currentTarget);
     setLastAllocations(null);
     try {
@@ -409,15 +394,11 @@ export default function SimbakuApp() {
       flashNotice('success', 'Pengeluaran FEFO berhasil disimpan ke database.');
     } catch (err) {
       flashNotice('error', err.message);
-    } finally {
-      setSubmitting(false);
     }
   };
 
   const handleAddRusak = async (e) => {
     e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
     triggerActivity(e.currentTarget);
     try {
       await apiFetch('/api/bahan-rusak', {
@@ -433,15 +414,11 @@ export default function SimbakuApp() {
       flashNotice('success', 'Laporan bahan rusak berhasil dicatat dan stok batch diperbarui.');
     } catch (err) {
       flashNotice('error', err.message);
-    } finally {
-      setSubmitting(false);
     }
   };
 
   const handleAddUser = async (e) => {
     e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
     triggerActivity(e.currentTarget);
     try {
       await apiFetch('/api/pengguna', {
@@ -453,8 +430,6 @@ export default function SimbakuApp() {
       flashNotice('success', 'Pengguna baru berhasil ditambahkan.');
     } catch (err) {
       flashNotice('error', err.message);
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -628,7 +603,7 @@ export default function SimbakuApp() {
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        <div className="px-5 py-5 border-b border-white/10 flex items-center justify-between">
+        <div className="safe-top px-5 pb-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#E8C966] to-[#B0892A] flex items-center justify-center shrink-0">
               <Layers className="w-4.5 h-4.5 text-[#0B0A08]" />
@@ -693,7 +668,7 @@ export default function SimbakuApp() {
       {/* Main Content */}
       <main className="flex-1 min-w-0 flex flex-col relative z-10">
         {/* Top bar */}
-        <header className="no-print sticky top-0 z-20 glass-panel border-x-0 border-t-0 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+        <header className="no-print sticky top-0 z-20 glass-panel border-x-0 border-t-0 safe-top pb-3 px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               className="lg:hidden p-2 rounded-xl border border-white/15 bg-white/5 text-[#FAF6EC]"
@@ -753,7 +728,7 @@ export default function SimbakuApp() {
           </div>
         )}
 
-        <div key={activeTab} className="p-4 sm:p-6 space-y-6 simbaku-page-enter">
+        <div key={activeTab} className="p-4 sm:p-6 pb-28 lg:pb-8 space-y-6 simbaku-page-enter">
           {/* ---------------- DASHBOARD ---------------- */}
           {activeTab === 'dashboard' && (
             <>
@@ -767,7 +742,7 @@ export default function SimbakuApp() {
                     color: 'text-emerald-300'
                   },
                   {
-                    label: `Hampir Kedaluwarsa (${notifData.warningDays || warningDays}h)`,
+                    label: `Hampir Kedaluwarsa (${warningDays}h)`,
                     value: notifData.nearExpiry?.length || 0,
                     icon: CalendarClock,
                     color: 'text-amber-300'
@@ -930,8 +905,46 @@ export default function SimbakuApp() {
                 )}
               </div>
 
-              <div className="glass-panel rounded-2xl p-5 overflow-x-auto">
+              <div className="glass-panel rounded-2xl p-4 sm:p-5">
                 <h3 className="text-sm font-semibold mb-3 text-[#FAF6EC]">Daftar Master Bahan Baku</h3>
+                {/* Mobile interactive cards */}
+                <div className="sm:hidden space-y-2.5">
+                  {filteredBahan.map((b) => (
+                    <div
+                      key={b.id_bahan}
+                      className="glass-panel glass-card-hover rounded-xl p-3.5 space-y-2 simbaku-row-in"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-mono text-[#E8C966] truncate">{b.kode_bahan}</div>
+                          <div className="text-sm font-semibold text-[#FAF6EC] leading-snug">{b.nama_bahan}</div>
+                        </div>
+                        <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] border border-white/15 bg-white/5 text-[#FAF6EC]/80">
+                          {b.kategori}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 pt-1.5 border-t border-white/10 text-[11px] font-mono tabular-nums">
+                        <div>
+                          <div className="text-[#FAF6EC]/50 font-sans">Layak</div>
+                          <div className="text-emerald-300 font-semibold">{fmtQty(b.total_layak)} {b.satuan}</div>
+                        </div>
+                        <div>
+                          <div className="text-[#FAF6EC]/50 font-sans">Expired</div>
+                          <div className="text-red-300 font-semibold">{fmtQty(b.total_expired)} {b.satuan}</div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[#FAF6EC]/50 font-sans">Min. Stok</div>
+                          <div className="text-[#FAF6EC]/85">{fmtQty(b.stok_minimum)}</div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {filteredBahan.length === 0 && (
+                    <p className="text-xs text-[#FAF6EC]/50 py-6 text-center">Bahan baku tidak ditemukan.</p>
+                  )}
+                </div>
+                {/* Tablet & desktop table */}
+                <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-xs sm:text-sm">
                   <thead>
                     <tr className="text-left text-[#FAF6EC]/55 border-b border-white/10">
@@ -962,9 +975,10 @@ export default function SimbakuApp() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
 
-              <div className="glass-panel rounded-2xl p-5 overflow-x-auto">
+              <div className="glass-panel rounded-2xl p-4 sm:p-5 overflow-x-auto">
                 <h3 className="text-sm font-semibold mb-3 text-[#FAF6EC]">Semua Batch (Urutan FEFO)</h3>
                 <table className="w-full text-xs">
                   <thead>
@@ -1105,8 +1119,7 @@ export default function SimbakuApp() {
                   </div>
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5 disabled:opacity-60"
+                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5"
                   >
                     Simpan Bahan Masuk
                   </button>
@@ -1236,8 +1249,7 @@ export default function SimbakuApp() {
                   </div>
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5 disabled:opacity-60"
+                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5"
                   >
                     Proses Keluar FEFO
                   </button>
@@ -1303,9 +1315,7 @@ export default function SimbakuApp() {
               <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="text-sm text-[#FAF6EC]">
                   Ambang peringatan mendekati kedaluwarsa:{' '}
-                  <span className="font-mono font-bold text-[#E8C966]">
-                    {notifData.warningDays || warningDays} hari
-                  </span>
+                  <span className="font-mono font-bold text-[#E8C966]">{warningDays} hari</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -1314,8 +1324,7 @@ export default function SimbakuApp() {
                     max="90"
                     value={warningDays}
                     onChange={(e) => {
-                      const raw = Number(e.target.value || 7);
-                      const d = Math.min(90, Math.max(1, Number.isFinite(raw) ? raw : 7));
+                      const d = Math.max(1, Number(e.target.value || 7));
                       setWarningDays(d);
                       triggerActivity(e.target);
                     }}
@@ -1479,8 +1488,7 @@ export default function SimbakuApp() {
                   </div>
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5 disabled:opacity-60"
+                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5"
                   >
                     Simpan Laporan
                   </button>
@@ -1646,8 +1654,7 @@ export default function SimbakuApp() {
                 </div>
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5 disabled:opacity-60"
+                  className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5"
                 >
                   Simpan Pengguna
                 </button>
@@ -1679,6 +1686,39 @@ export default function SimbakuApp() {
         </div>
       </main>
 
+      {/* Floating Liquid Glass Bottom Navigation (Mobile: Android & iOS) */}
+      <nav className="no-print lg:hidden fixed bottom-3 left-3 right-3 z-30 bottom-nav-glass rounded-2xl px-2 py-1.5 flex items-center justify-around gap-1">
+        {[
+          { id: 'dashboard', label: 'Dasbor', icon: LayoutDashboard },
+          { id: 'bahan', label: 'Bahan', icon: Package },
+          { id: 'masuk', label: 'Masuk', icon: ArrowDownToLine },
+          { id: 'keluar', label: 'Keluar', icon: ArrowUpFromLine },
+          { id: 'notifikasi', label: 'Notif', icon: Bell, badge: totalNotif }
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => switchTab(item.id)}
+              className={`flex-1 flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] gap-0.5 ${
+                active ? 'nav-item-active' : 'text-[#FAF6EC]/70'
+              }`}
+            >
+              <span className="relative">
+                <Icon className="w-4 h-4" />
+                {item.badge > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 px-1 min-w-[16px] h-4 rounded-full bg-[#E8C966] text-[#0B0A08] font-bold text-[9px] leading-4 text-center font-mono">
+                    {item.badge > 99 ? '99+' : item.badge}
+                  </span>
+                )}
+              </span>
+              <span className="truncate max-w-full">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       {/* Modal Tambah Bahan Baku */}
       {showBahanModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
@@ -1693,88 +1733,65 @@ export default function SimbakuApp() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div>
-              <label className="block text-xs text-[#FAF6EC]/70 mb-1">
-                Kode Bahan <span className="text-[#FAF6EC]/45">(tanpa spasi)</span>
-              </label>
-              <input
-                type="text"
-                placeholder="Mis. BAR-005 atau KTC-005"
-                pattern="[A-Za-z0-9_-]{2,20}"
-                title="Gunakan huruf, angka, tanda hubung (-), atau garis bawah (_) tanpa spasi"
-                value={bahanForm.kode_bahan}
-                onChange={(e) => {
-                  setBahanForm({ ...bahanForm, kode_bahan: e.target.value });
-                  triggerActivity(e.target);
-                }}
-                className="w-full rounded-xl px-3 py-2 text-sm font-mono uppercase"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-[#FAF6EC]/70 mb-1">Nama Bahan Baku</label>
-              <input
-                type="text"
-                placeholder="Mis. Kangkung Segar"
-                value={bahanForm.nama_bahan}
-                onChange={(e) => {
-                  setBahanForm({ ...bahanForm, nama_bahan: e.target.value });
-                  triggerActivity(e.target);
-                }}
-                className="w-full rounded-xl px-3 py-2 text-sm"
-                required
-              />
-            </div>
+            <input
+              type="text"
+              placeholder="Kode bahan (mis. BAR-005)"
+              value={bahanForm.kode_bahan}
+              onChange={(e) => {
+                setBahanForm({ ...bahanForm, kode_bahan: e.target.value });
+                triggerActivity(e.target);
+              }}
+              className="w-full rounded-xl px-3 py-2 text-sm font-mono"
+              required
+            />
+            <input
+              type="text"
+              placeholder="Nama bahan baku"
+              value={bahanForm.nama_bahan}
+              onChange={(e) => {
+                setBahanForm({ ...bahanForm, nama_bahan: e.target.value });
+                triggerActivity(e.target);
+              }}
+              className="w-full rounded-xl px-3 py-2 text-sm"
+              required
+            />
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-[#FAF6EC]/70 mb-1">Kategori</label>
-                <select
-                  value={bahanForm.kategori}
-                  onChange={(e) => {
-                    setBahanForm({ ...bahanForm, kategori: e.target.value });
-                    triggerActivity(e.target);
-                  }}
-                  className="w-full rounded-xl px-3 py-2 text-sm"
-                >
-                  <option value="Bar">Bar</option>
-                  <option value="Kitchen">Kitchen</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-[#FAF6EC]/70 mb-1">
-                  Satuan <span className="text-[#FAF6EC]/45">(tanpa angka)</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="gram / liter / ikat"
-                  pattern="[^0-9]+"
-                  title="Tulis nama satuan saja tanpa angka, contoh: ikat, gram, liter, ml, pcs"
-                  value={bahanForm.satuan}
-                  onChange={(e) => {
-                    setBahanForm({ ...bahanForm, satuan: e.target.value });
-                    triggerActivity(e.target);
-                  }}
-                  className="w-full rounded-xl px-3 py-2 text-sm"
-                  required
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs text-[#FAF6EC]/70 mb-1">Stok Minimum</label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="Mis. 5"
-                value={bahanForm.stok_minimum}
+              <select
+                value={bahanForm.kategori}
                 onChange={(e) => {
-                  setBahanForm({ ...bahanForm, stok_minimum: e.target.value });
+                  setBahanForm({ ...bahanForm, kategori: e.target.value });
                   triggerActivity(e.target);
                 }}
-                className="w-full rounded-xl px-3 py-2 text-sm font-mono"
+                className="rounded-xl px-3 py-2 text-sm"
+              >
+                <option value="Bar">Bar</option>
+                <option value="Kitchen">Kitchen</option>
+              </select>
+              <input
+                type="text"
+                placeholder="Satuan (gram/liter/ml)"
+                value={bahanForm.satuan}
+                onChange={(e) => {
+                  setBahanForm({ ...bahanForm, satuan: e.target.value });
+                  triggerActivity(e.target);
+                }}
+                className="rounded-xl px-3 py-2 text-sm"
                 required
               />
             </div>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Stok minimum"
+              value={bahanForm.stok_minimum}
+              onChange={(e) => {
+                setBahanForm({ ...bahanForm, stok_minimum: e.target.value });
+                triggerActivity(e.target);
+              }}
+              className="w-full rounded-xl px-3 py-2 text-sm font-mono"
+              required
+            />
             <div className="flex gap-2 pt-2">
               <button
                 type="button"
@@ -1785,8 +1802,7 @@ export default function SimbakuApp() {
               </button>
               <button
                 type="submit"
-                disabled={submitting}
-                className="flex-1 rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold py-2.5 text-sm disabled:opacity-60"
+                className="flex-1 rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold py-2.5 text-sm"
               >
                 Simpan
               </button>
@@ -1811,13 +1827,23 @@ export default function SimbakuApp() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="text-xs text-[#FAF6EC]/85 space-y-2.5 leading-relaxed">
-              <p>Untuk memasang <strong>SIMBAKU</strong> seperti aplikasi di <strong>iPad / iPhone (Safari)</strong>:</p>
-              <ol className="list-decimal list-inside space-y-1.5 text-[#FAF6EC]/80">
-                <li>Ketuk ikon <strong>Bagikan (Share)</strong> di pojok kanan atas Safari.</li>
-                <li>Scroll ke bawah lalu pilih <strong>Add to Home Screen</strong> (Tambahkan ke Layar Utama).</li>
-                <li>Ketuk <strong>Add</strong> (Tambah) — ikon emas SIMBAKU langsung muncul di layar utama!</li>
-              </ol>
+            <div className="text-xs text-[#FAF6EC]/85 space-y-3 leading-relaxed">
+              <div className="rounded-xl border border-white/15 bg-white/5 p-3 space-y-1.5">
+                <div className="font-semibold text-[#F6E2A0]">Android (Google Chrome)</div>
+                <ol className="list-decimal list-inside space-y-1 text-[#FAF6EC]/80">
+                  <li>Buka <strong>simbaku.vercel.app</strong> di Chrome.</li>
+                  <li>Ketuk tombol <strong>⋮ (titik tiga)</strong> di kanan atas.</li>
+                  <li>Pilih <strong>Install app / Tambahkan ke layar utama</strong>.</li>
+                </ol>
+              </div>
+              <div className="rounded-xl border border-white/15 bg-white/5 p-3 space-y-1.5">
+                <div className="font-semibold text-[#F6E2A0]">iPhone / iPad (Safari)</div>
+                <ol className="list-decimal list-inside space-y-1 text-[#FAF6EC]/80">
+                  <li>Ketuk ikon <strong>Bagikan (Share)</strong> di Safari.</li>
+                  <li>Pilih <strong>Add to Home Screen</strong>.</li>
+                  <li>Ketuk <strong>Add</strong> — ikon emas SIMBAKU langsung tampil!</li>
+                </ol>
+              </div>
             </div>
             <button
               type="button"
