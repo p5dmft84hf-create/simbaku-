@@ -62,6 +62,7 @@ export default function SimbakuApp() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState(null);
   const [activityTick, setActivityTick] = useState(0);
 
@@ -150,6 +151,10 @@ export default function SimbakuApp() {
       ...options
     });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && url !== '/api/auth/login' && url !== '/api/auth/me') {
+      setUser(null);
+      throw new Error('Sesi Anda telah berakhir. Silakan login kembali.');
+    }
     if (!res.ok) {
       throw new Error(data.error || `Terjadi kesalahan (${res.status}).`);
     }
@@ -270,6 +275,8 @@ export default function SimbakuApp() {
 
   const handleAddBahan = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     triggerActivity(e.currentTarget);
     try {
       await apiFetch('/api/bahan', {
@@ -285,11 +292,15 @@ export default function SimbakuApp() {
       flashNotice('success', 'Bahan baku baru berhasil disimpan ke database.');
     } catch (err) {
       flashNotice('error', err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleAddMasuk = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     triggerActivity(e.currentTarget);
     try {
       await apiFetch('/api/barang-masuk', {
@@ -305,11 +316,15 @@ export default function SimbakuApp() {
       flashNotice('success', 'Batch bahan masuk berhasil dicatat ke database.');
     } catch (err) {
       flashNotice('error', err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleAddKeluar = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     triggerActivity(e.currentTarget);
     setLastAllocations(null);
     try {
@@ -327,11 +342,15 @@ export default function SimbakuApp() {
       flashNotice('success', 'Pengeluaran FEFO berhasil disimpan ke database.');
     } catch (err) {
       flashNotice('error', err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleAddRusak = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     triggerActivity(e.currentTarget);
     try {
       await apiFetch('/api/bahan-rusak', {
@@ -347,11 +366,15 @@ export default function SimbakuApp() {
       flashNotice('success', 'Laporan bahan rusak berhasil dicatat dan stok batch diperbarui.');
     } catch (err) {
       flashNotice('error', err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleAddUser = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     triggerActivity(e.currentTarget);
     try {
       await apiFetch('/api/pengguna', {
@@ -363,6 +386,8 @@ export default function SimbakuApp() {
       flashNotice('success', 'Pengguna baru berhasil ditambahkan.');
     } catch (err) {
       flashNotice('error', err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -670,7 +695,7 @@ export default function SimbakuApp() {
                     color: 'text-emerald-300'
                   },
                   {
-                    label: `Hampir Kedaluwarsa (${warningDays}h)`,
+                    label: `Hampir Kedaluwarsa (${notifData.warningDays || warningDays}h)`,
                     value: notifData.nearExpiry?.length || 0,
                     icon: CalendarClock,
                     color: 'text-amber-300'
@@ -1008,7 +1033,8 @@ export default function SimbakuApp() {
                   </div>
                   <button
                     type="submit"
-                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5"
+                    disabled={submitting}
+                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5 disabled:opacity-60"
                   >
                     Simpan Bahan Masuk
                   </button>
@@ -1138,7 +1164,8 @@ export default function SimbakuApp() {
                   </div>
                   <button
                     type="submit"
-                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5"
+                    disabled={submitting}
+                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5 disabled:opacity-60"
                   >
                     Proses Keluar FEFO
                   </button>
@@ -1204,7 +1231,9 @@ export default function SimbakuApp() {
               <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="text-sm text-[#FAF6EC]">
                   Ambang peringatan mendekati kedaluwarsa:{' '}
-                  <span className="font-mono font-bold text-[#E8C966]">{warningDays} hari</span>
+                  <span className="font-mono font-bold text-[#E8C966]">
+                    {notifData.warningDays || warningDays} hari
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -1213,7 +1242,8 @@ export default function SimbakuApp() {
                     max="90"
                     value={warningDays}
                     onChange={(e) => {
-                      const d = Math.max(1, Number(e.target.value || 7));
+                      const raw = Number(e.target.value || 7);
+                      const d = Math.min(90, Math.max(1, Number.isFinite(raw) ? raw : 7));
                       setWarningDays(d);
                       triggerActivity(e.target);
                     }}
@@ -1377,7 +1407,8 @@ export default function SimbakuApp() {
                   </div>
                   <button
                     type="submit"
-                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5"
+                    disabled={submitting}
+                    className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5 disabled:opacity-60"
                   >
                     Simpan Laporan
                   </button>
@@ -1543,7 +1574,8 @@ export default function SimbakuApp() {
                 </div>
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5"
+                  disabled={submitting}
+                  className="w-full rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold text-sm py-2.5 disabled:opacity-60"
                 >
                   Simpan Pengguna
                 </button>
@@ -1589,65 +1621,88 @@ export default function SimbakuApp() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <input
-              type="text"
-              placeholder="Kode bahan (mis. BAR-005)"
-              value={bahanForm.kode_bahan}
-              onChange={(e) => {
-                setBahanForm({ ...bahanForm, kode_bahan: e.target.value });
-                triggerActivity(e.target);
-              }}
-              className="w-full rounded-xl px-3 py-2 text-sm font-mono"
-              required
-            />
-            <input
-              type="text"
-              placeholder="Nama bahan baku"
-              value={bahanForm.nama_bahan}
-              onChange={(e) => {
-                setBahanForm({ ...bahanForm, nama_bahan: e.target.value });
-                triggerActivity(e.target);
-              }}
-              className="w-full rounded-xl px-3 py-2 text-sm"
-              required
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <select
-                value={bahanForm.kategori}
-                onChange={(e) => {
-                  setBahanForm({ ...bahanForm, kategori: e.target.value });
-                  triggerActivity(e.target);
-                }}
-                className="rounded-xl px-3 py-2 text-sm"
-              >
-                <option value="Bar">Bar</option>
-                <option value="Kitchen">Kitchen</option>
-              </select>
+            <div>
+              <label className="block text-xs text-[#FAF6EC]/70 mb-1">
+                Kode Bahan <span className="text-[#FAF6EC]/45">(tanpa spasi)</span>
+              </label>
               <input
                 type="text"
-                placeholder="Satuan (gram/liter/ml)"
-                value={bahanForm.satuan}
+                placeholder="Mis. BAR-005 atau KTC-005"
+                pattern="[A-Za-z0-9_-]{2,20}"
+                title="Gunakan huruf, angka, tanda hubung (-), atau garis bawah (_) tanpa spasi"
+                value={bahanForm.kode_bahan}
                 onChange={(e) => {
-                  setBahanForm({ ...bahanForm, satuan: e.target.value });
+                  setBahanForm({ ...bahanForm, kode_bahan: e.target.value });
                   triggerActivity(e.target);
                 }}
-                className="rounded-xl px-3 py-2 text-sm"
+                className="w-full rounded-xl px-3 py-2 text-sm font-mono uppercase"
                 required
               />
             </div>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="Stok minimum"
-              value={bahanForm.stok_minimum}
-              onChange={(e) => {
-                setBahanForm({ ...bahanForm, stok_minimum: e.target.value });
-                triggerActivity(e.target);
-              }}
-              className="w-full rounded-xl px-3 py-2 text-sm font-mono"
-              required
-            />
+            <div>
+              <label className="block text-xs text-[#FAF6EC]/70 mb-1">Nama Bahan Baku</label>
+              <input
+                type="text"
+                placeholder="Mis. Kangkung Segar"
+                value={bahanForm.nama_bahan}
+                onChange={(e) => {
+                  setBahanForm({ ...bahanForm, nama_bahan: e.target.value });
+                  triggerActivity(e.target);
+                }}
+                className="w-full rounded-xl px-3 py-2 text-sm"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-[#FAF6EC]/70 mb-1">Kategori</label>
+                <select
+                  value={bahanForm.kategori}
+                  onChange={(e) => {
+                    setBahanForm({ ...bahanForm, kategori: e.target.value });
+                    triggerActivity(e.target);
+                  }}
+                  className="w-full rounded-xl px-3 py-2 text-sm"
+                >
+                  <option value="Bar">Bar</option>
+                  <option value="Kitchen">Kitchen</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-[#FAF6EC]/70 mb-1">
+                  Satuan <span className="text-[#FAF6EC]/45">(tanpa angka)</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="gram / liter / ikat"
+                  pattern="[^0-9]+"
+                  title="Tulis nama satuan saja tanpa angka, contoh: ikat, gram, liter, ml, pcs"
+                  value={bahanForm.satuan}
+                  onChange={(e) => {
+                    setBahanForm({ ...bahanForm, satuan: e.target.value });
+                    triggerActivity(e.target);
+                  }}
+                  className="w-full rounded-xl px-3 py-2 text-sm"
+                  required
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs text-[#FAF6EC]/70 mb-1">Stok Minimum</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Mis. 5"
+                value={bahanForm.stok_minimum}
+                onChange={(e) => {
+                  setBahanForm({ ...bahanForm, stok_minimum: e.target.value });
+                  triggerActivity(e.target);
+                }}
+                className="w-full rounded-xl px-3 py-2 text-sm font-mono"
+                required
+              />
+            </div>
             <div className="flex gap-2 pt-2">
               <button
                 type="button"
@@ -1658,7 +1713,8 @@ export default function SimbakuApp() {
               </button>
               <button
                 type="submit"
-                className="flex-1 rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold py-2.5 text-sm"
+                disabled={submitting}
+                className="flex-1 rounded-xl bg-gradient-to-r from-[#E8C966] to-[#C29B2B] text-[#0B0A08] font-semibold py-2.5 text-sm disabled:opacity-60"
               >
                 Simpan
               </button>

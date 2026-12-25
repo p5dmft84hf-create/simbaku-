@@ -36,6 +36,10 @@ export async function POST(req) {
     setSessionCookie(res, token);
     return res;
   } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    if (err instanceof SyntaxError) {
+      return NextResponse.json({ error: 'Format JSON tidak valid.' }, { status: 400 });
+    }
+    console.error('[LOGIN]', err);
+    return NextResponse.json({ error: 'Terjadi kesalahan server saat login.' }, { status: 500 });
   }
 }

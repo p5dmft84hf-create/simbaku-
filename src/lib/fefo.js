@@ -1,8 +1,5 @@
 import { getPool } from './db';
-
-function round2(n) {
-  return Math.round(Number(n) * 100) / 100;
-}
+import { todayWIB, round2 } from './date';
 
 /**
  * Algoritma Alokasi FEFO dengan Transaksi ACID + Row Lock (FOR UPDATE)
@@ -25,12 +22,13 @@ export async function allocateFefoWithLock({
   try {
     await conn.beginTransaction();
 
-    // 1. Tandai otomatis batch yang sudah melewati tanggal transaksi menjadi kedaluwarsa
+    const hariIni = todayWIB();
+    // 1. Tandai otomatis batch yang sudah melewati hari ini (WIB) menjadi kedaluwarsa
     await conn.query(
       `UPDATE batch
        SET status = 'kedaluwarsa'
        WHERE id_bahan = ? AND sisa_stok > 0 AND status = 'tersedia' AND tanggal_kedaluwarsa < ?`,
-      [idBahan, tanggalKeluar]
+      [idBahan, hariIni]
     );
 
     // 2. Ambil batch tersedia & belum kedaluwarsa dengan penguncian baris FOR UPDATE
